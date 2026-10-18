@@ -1,0 +1,19 @@
+{
+  "name": "74software-customer-mdm-starter",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Customer MDM reference prototype with cascading matching and business approvals",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "bootstrap": "npm ci --prefix mdm-api && npm ci --prefix mdm-ui",
+    "dev:api": "node --env-file=.env --import ./mdm-api/node_modules/tsx/dist/loader.mjs mdm-api/src/server.ts",
+    "dev:ui": "npm run dev --prefix mdm-ui",
+    "db:init": "node --env-file=.env scripts/database.mjs init",
+    "db:reset": "node --env-file=.env scripts/database.mjs reset",
+    "test": "node --import ./mdm-api/node_modules/tsx/dist/loader.mjs --test tests/*.test.ts",
+    "typecheck": "mdm-api/node_modules/.bin/tsc --noEmit -p mdm-api && mdm-ui/node_modules/.bin/tsc --noEmit -p mdm-ui",
+    "build": "npm run typecheck && npm run build:app --prefix mdm-ui",
+    "check:public": "node scripts/check-public.mjs"
+  }
+}

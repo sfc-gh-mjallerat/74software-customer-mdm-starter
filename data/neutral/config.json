@@ -1,0 +1,103 @@
+{
+  "id": "neutral",
+  "name": "Customer MDM",
+  "fullName": "Customer Master Data Starter",
+  "tagline": "Demo only - synthetic data and simulated integrations",
+  "industry": "Enterprise software vendor (Axway API & integration, SBS banking software)",
+  "domain": "example.com",
+  "logo": "mdm-logo.svg",
+  "palette": {
+    "primary": "#4739C5",
+    "primaryLight": "#6C61D1",
+    "primaryDark": "#2E2390",
+    "secondary": "#00A3A1",
+    "secondaryLight": "#33B8B6",
+    "secondaryDark": "#007C7A",
+    "accent": "#F28C28"
+  },
+  "darkBackground": {
+    "default": "#0B0F17",
+    "paper": "#101820",
+    "card": "#18222E",
+    "sidebarGradient": "linear-gradient(180deg, #101820 0%, #0B0F17 100%)"
+  },
+  "lightBackground": {
+    "sidebarGradient": "linear-gradient(180deg, #101820 0%, #1B1F3B 100%)"
+  },
+  "users": [
+    {
+      "email": "claire.dubois@example.com",
+      "display_name": "Claire Dubois (MDM Admin)",
+      "role": "ADMIN",
+      "country_scope": null,
+      "sf_role": "MDM_ADMIN_ROLE",
+      "approval_role": "ALL"
+    },
+    {
+      "email": "marc.lefevre@example.com",
+      "display_name": "Marc Lef\u00e8vre (Finance EMEA)",
+      "role": "STEWARD",
+      "country_scope": [
+        "FRA",
+        "DEU",
+        "GBR",
+        "NLD",
+        "BEL",
+        "ITA",
+        "ESP",
+        "CHE",
+        "IRL",
+        "SWE",
+        "ARE"
+      ],
+      "sf_role": "MDM_STEWARD_EMEA",
+      "approval_role": "FINANCE"
+    },
+    {
+      "email": "jessica.miller@example.com",
+      "display_name": "Jessica Miller (Sales Americas)",
+      "role": "STEWARD",
+      "country_scope": [
+        "USA",
+        "CAN",
+        "BRA",
+        "MEX"
+      ],
+      "sf_role": "MDM_STEWARD_AMER",
+      "approval_role": "SALES"
+    },
+    {
+      "email": "kenji.tanaka@example.com",
+      "display_name": "Kenji Tanaka (Viewer APAC)",
+      "role": "VIEWER",
+      "country_scope": [
+        "JPN",
+        "SGP",
+        "AUS",
+        "IND",
+        "KOR"
+      ],
+      "sf_role": "MDM_VIEWER_ROLE",
+      "approval_role": null
+    }
+  ],
+  "defaultUser": "claire.dubois@example.com",
+  "llmContext": "74Software, the group formed by Axway (API management, B2B integration, managed file transfer) and SBS (core banking and financial software), consolidating customer accounts from Salesforce Axway and Salesforce SBS into one Golden Record shared with Workday",
+  "snowflake": {
+    "database": "MDM_STARTER",
+    "mirrorDatabase": "MDM_STARTER_MIRROR",
+    "postgresInstance": "MDM_STARTER_PG",
+    "agent": "MDM_STARTER.MDM_ANALYTICS.MDM_AGENT",
+    "semanticView": "MDM_STARTER.MDM_ANALYTICS.MDM_ANALYTICS_VIEW",
+    "warehouse": "MDM_WH"
+  },
+  "imageCdn": {
+    "pattern": "{path}",
+    "fallback": "/placeholder-product.png"
+  },
+  "hierarchyRoots": {
+    "productCatalog": "74Software Portfolio",
+    "customerTree": "Customer Groups"
+  },
+  "notifications": []
+}

@@ -1,0 +1,57 @@
+# Sandbox deployment template. Replace every REPLACE_ME value before use.
+# The persona selector is not production authorization. Synthetic data only.
+version: 2
+name: MDM_STARTER_APP
+database: MDM_STARTER
+schema: APPS
+query_warehouse: REPLACE_ME_WAREHOUSE
+build_eai: REPLACE_ME_BUILD_EAI
+label: Customer MDM Starter - Demo only
+description: Synthetic-data prototype with simulated source-system integrations
+icon: mdm-ui/public/logos/mdm-logo.svg
+ignore:
+  - node_modules
+  - '**/node_modules'
+  - .env*
+  - '**/.env*'
+  - '**/*.pem'
+  - '**/*.key'
+  - '**/*.p8'
+  - '**/*.log'
+  - '**/*.ipynb'
+  - mdm-ui/dist
+  - mdm-api/public
+  - .git
+install:
+  commands:
+    - ['npm', 'ci', '--prefix', 'mdm-api', '--include=dev']
+    - ['npm', 'ci', '--prefix', 'mdm-ui', '--include=dev']
+build:
+  commands:
+    - ['npm', 'run', 'build']
+    - ['cp', '-r', 'mdm-ui/dist', 'mdm-api/public']
+run:
+  command: ['npm', 'start', '--prefix', 'mdm-api']
+auto_suspend_secs: 3600
+external_access_integrations:
+  - REPLACE_ME_POSTGRES_EAI
+secrets:
+  - name: PG_CREDENTIALS
+    secret: MDM_STARTER.APPS.REPLACE_ME_POSTGRES_SECRET
+environment_variables:
+  - name: DEMO_MODE
+    value: 'true'
+  - name: DEMO_CUSTOMER
+    value: neutral
+  - name: ALLOW_DEMO_RESET
+    value: 'false'
+  - name: PG_HOST
+    value: REPLACE_ME_POSTGRES_HOST
+  - name: PG_PORT
+    value: '5432'
+  - name: PG_DATABASE
+    value: mdm_starter
+  - name: SF_WAREHOUSE
+    value: REPLACE_ME_WAREHOUSE
+  - name: SF_DATABASE
+    value: MDM_STARTER
