@@ -1,8 +1,12 @@
-# Installation and handoff
+# Installation: Snowflake Postgres and Snowflake App Runtime
 
 ## Safety and prerequisites
 
-This starter requires Node.js 22.12+ and npm. The core transactional demo needs an **empty, disposable PostgreSQL database**, not a Snowflake warehouse. PostgreSQL must support `uuid-ossp`, `pg_trgm` and `ltree`; PostgreSQL 17 matches the original prototype target.
+The target architecture is **Snowflake Postgres for transactional storage** and **Snowflake App Runtime for hosting the UI and API**. Optional mirroring supplies Snowflake analytical views and separately configured AI features.
+
+This starter requires Node.js 22.12+ and npm for local development and checks. Provision a Snowflake Postgres sandbox instance separately, with an **empty, disposable database** for the demo. A Snowflake warehouse does not replace this transactional database. The schema uses `uuid-ossp`, `pg_trgm` and `ltree`; PostgreSQL 17 matches the original prototype target. Confirm extension availability and privileges in your instance.
+
+**Optional development alternative:** use a local PostgreSQL database with the required extensions to explore the transactional code. This is not the target cloud architecture and does not validate Snowflake Postgres provisioning, mirroring or App Runtime deployment.
 
 Use only invented data. App personas are selectable and not tied to authenticated identity. Do not expose the local server publicly. Cloud resources and optional AI can incur charges. Nothing in the local validation commands creates a cloud resource.
 
@@ -16,13 +20,13 @@ npm test
 npm run build
 ```
 
-## 2. Configure a new sandbox
+## 2. Configure a Snowflake Postgres sandbox
 
-Copy `.env.example` to `.env` locally and populate the PostgreSQL settings using your own sandbox credentials. Do not commit the populated file or paste credentials into tickets or chat.
+Copy `.env.example` to `.env` locally and set `PG_HOST`, `PG_PORT`, `PG_DATABASE`, `PG_USER` and `PG_PASSWORD` to your Snowflake Postgres sandbox connection details. The example uses `localhost` only as a local-development placeholder: replace it with your Snowflake Postgres host for the target setup. Do not commit the populated file or paste credentials into tickets or chat.
 
 `DEMO_MODE=true` is required to start. `DEMO_CUSTOMER=neutral` selects the supplied configuration. `ALLOW_DEMO_RESET=false` keeps the UI reset endpoint disabled. Node loads the root `.env` through the npm scripts; it is not executed as shell code.
 
-Provision the database separately using your approved PostgreSQL/Snowflake Postgres process. This repository does not create an instance or change any network policy automatically. For remote connections, TLS certificate verification is enabled; use a trusted CA configuration rather than disabling verification.
+Use your approved Snowflake Postgres provisioning process to create the instance and sandbox database, and have an administrator configure access from your development machine. **Neither `npm run bootstrap` nor `npm run db:init` creates a Snowflake Postgres instance.** This repository does not change network policies automatically. For remote connections, TLS certificate verification is enabled; use a trusted CA configuration rather than disabling verification.
 
 The prototype database routes retain mixed RLS/session-context behaviour. If you use a restricted runtime role, some screens may need code changes before they work. Do not solve that by using privileged database credentials with real data. See [production readiness](docs/production-readiness.md).
 
@@ -44,9 +48,9 @@ npm run db:reset -- --confirm-reset
 
 Database scripts do not create a production role hierarchy. Runtime role privileges, RLS enforcement and transaction-local user context must be designed together before real use.
 
-## 4. Start locally
+## 4. Run the UI and API locally against your sandbox
 
-In separate terminals, from the repository root:
+The UI/API run on your laptop during this step; the database can remain in Snowflake Postgres. They connect to the database selected by your `PG_*` settings. In separate terminals, from the repository root:
 
 ```bash
 npm run dev:api
@@ -57,7 +61,7 @@ UI: `http://localhost:3000`; API: `http://localhost:3001`. Vite proxies `/api` t
 
 Use the fictional personas to walk through Intake, Change Approvals, Golden Records, Workflows and Data Quality. The banner labels the app as a synthetic-data demo. Any Salesforce/Workday event is simulated.
 
-## 5. Optional Snowflake analytics
+## 5. Optional mirroring from Snowflake Postgres into Snowflake
 
 Read `snowflake/README.md`. Mirroring and view scripts are optional administrator-reviewed examples, not part of `db:init`. The mirror target database must be new. Confirm feature availability, privileges, source database, network prerequisites and expected cost in your own environment. A one-minute refresh setting is not a freshness or availability guarantee.
 
@@ -70,8 +74,8 @@ The retained Analyst/Agent/remediation modules require separate configuration an
 Before deploying:
 
 1. Review every `REPLACE_ME` value in `app.yml`: warehouse, build EAI, Postgres EAI, secret and host.
-2. Provision an isolated Postgres instance/database and initialise it as above.
-3. Have an administrator configure the build/package-download access and restricted runtime access to the Postgres endpoint. Review Postgres ingress separately.
+2. Provision an isolated Snowflake Postgres instance/database and initialise it as above. If you used local PostgreSQL for development, initialise a new Snowflake Postgres sandbox before this deployment step; the manifest must not point to your laptop.
+3. Have an administrator configure the build/package-download access and restricted App Runtime access to the Snowflake Postgres endpoint. Review Snowflake Postgres ingress separately.
 4. Create a Snowflake password secret for your sandbox credentials through an approved secure workflow. Keep `PG_CREDENTIALS` as the mount name, because `db.ts` reads that directory.
 5. Set the database, schema and application ownership role for your environment; verify access grants without using ACCOUNTADMIN as the application role.
 6. Keep `DEMO_MODE=true`, disable reset, use synthetic data only and restrict access to authorised demo viewers. App Runtime SSO does not fix the selectable-persona authorization gap.

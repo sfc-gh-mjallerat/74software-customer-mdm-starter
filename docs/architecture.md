@@ -1,11 +1,17 @@
 # Architecture and developer map
 
+## Target: Snowflake Postgres + Snowflake App Runtime
+
+**Snowflake Postgres is the transactional foundation of this application.** Snowflake App Runtime hosts the React UI and Express API; it does not replace the database. Optional mirroring makes operational records available in Snowflake for analytics and separately configured AI features.
+
+The repository includes application code, a transactional schema and deployment examples. Provisioning the Snowflake Postgres instance, network access and credentials remains a separate setup step. The supplied App Runtime manifest is a template, not a preconfigured deployment in the adopting team's account.
+
 ## Separate operational writes from analytical reads
 
 ```text
 Salesforce Axway / SBS (simulated input forms today)
     -> REST API -> matching / approval / onboarding actions
-                  -> PostgreSQL mdm schema
+                  -> Snowflake Postgres: mdm schema
                      -> audit + sync_event (SIMULATED)
                      -> optional mirror -> Snowflake analytical views
 
@@ -13,9 +19,15 @@ Future integration worker -> real Salesforce / Workday delivery
 React UI + Express API -> Snowflake App Runtime (sandbox manifest supplied)
 ```
 
-An approval should not wait for analytical replication. Postgres holds transactional state. Mirrored Snowflake data supports analytics and optional AI, with asynchronous freshness rather than a guaranteed sub-minute SLA.
+An approval should not wait for analytical replication. Snowflake Postgres holds transactional state. Mirrored Snowflake data supports analytics and optional AI, with asynchronous freshness rather than a guaranteed sub-minute SLA.
 
-## Model
+## Local development versus hosted deployment
+
+During development, the UI/API may run locally while connecting to a Snowflake Postgres sandbox. A local PostgreSQL database with the required extensions is an optional alternative for exercising transactional code, not the target hosted architecture. It does not exercise Snowflake Postgres provisioning or the optional Snowflake mirror.
+
+For hosted deployment, configure the App Runtime service to connect to your separately provisioned Snowflake Postgres instance. No automatic migration from a local development database is included.
+
+## Transactional model in Snowflake Postgres
 
 - `mdm.customer`: one source account per `(source_system, source_id)`, carrying a shared `golden_id`.
 - `mdm.intake_request`: original payload, cascade evidence, proposed candidate and Finance decision.

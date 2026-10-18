@@ -1,8 +1,24 @@
-# Customer MDM Starter for 74Software
+# Customer MDM on Snowflake Postgres - Starter for 74Software
 
-A developer starting point for a customer master-data hub: one shared customer identity across Salesforce Axway, Salesforce SBS and Workday, with explainable matching and business approvals.
+This starter demonstrates how to build a customer MDM application on **Snowflake Postgres**, with the web interface and API hosted on **Snowflake App Runtime**. It provides a starting point for one shared customer identity across Salesforce Axway, Salesforce SBS and Workday, with explainable matching and business approvals.
 
 **Prototype only. Use synthetic data in an isolated sandbox.** The persona selector is not authentication, outbound integrations are simulated, and this code is not a production security boundary. Read [production readiness](docs/production-readiness.md) before adapting or deploying it.
+
+## Target architecture
+
+- **Snowflake Postgres** is the transactional database: source accounts, Golden IDs, approval decisions, workflows and audit history are stored here.
+- **Snowflake App Runtime** hosts the React web interface and Express business API, which connects to Snowflake Postgres.
+- **Optional mirroring into Snowflake** makes the operational data available for analytical views and separately configured AI features. These are not required for the core matching and approval flows.
+
+```text
+React UI + Express API on Snowflake App Runtime
+    -> Snowflake Postgres (transactional MDM records and workflows)
+        -> optional mirroring -> Snowflake analytics and AI
+```
+
+**Provision the Snowflake Postgres instance separately.** The repository supplies schema/setup scripts and an App Runtime manifest to configure; it does not automatically create the instance or its network access. The end-to-end installation in a new customer account has not yet been validated.
+
+Local PostgreSQL is an optional development alternative, not the target hosted architecture. Running the UI/API on a laptop can also use a Snowflake Postgres sandbox; local application hosting does not require a local database.
 
 ## Start here
 
@@ -20,7 +36,7 @@ A developer starting point for a customer master-data hub: one shared customer i
 - Field-owned change approvals: Finance for Account Name, Sales for Company Size.
 - Draft onboarding, quality scores, merge review, change history and simulated integration events.
 - React/Vite/Material UI frontend and Node/Express/TypeScript API.
-- PostgreSQL schema, reference data, quality and audit triggers.
+- Transactional schema for Snowflake Postgres, with reference data, quality and audit triggers.
 - Optional Snowflake mirror/analytics examples and an App Runtime v2 manifest to configure.
 
 The broader foundation also includes product management, hierarchy and AI UI/API modules. These are optional, not requirements of the customer matching flow. AI requires separate Snowflake setup and can incur usage charges; the starter does not provision it automatically.
@@ -30,7 +46,7 @@ The broader foundation also includes product management, hierarchy and AI UI/API
 ```text
 mdm-ui/      React business screens and configuration-driven branding
 mdm-api/     Express business actions and database access
-postgres/    Transactional model, reference data, quality and audit logic
+postgres/    Snowflake Postgres schema, reference data, quality and audit logic
 snowflake/   Optional mirror and analytics examples; not automatic setup
 scripts/     Guarded database setup and public-content checks
 data/        Neutral configuration and synthetic personas
@@ -50,11 +66,11 @@ npm run build
 npm run check:public
 ```
 
-For application startup, configure a new sandbox database using [INSTALL.md](INSTALL.md). Never point reset scripts at a shared or production database. No existing Snowflake account, credentials, private client correspondence or deployed demo endpoint is included.
+For application startup, configure a new Snowflake Postgres sandbox using [INSTALL.md](INSTALL.md), or use the optional local PostgreSQL development path. Never point reset scripts at a shared or production database. No existing Snowflake account, credentials, private client correspondence or deployed demo endpoint is included.
 
 ## Build approach
 
-Start with business actions and acceptance examples, not a generic screen generator. Keep matching rules independent of the UI, persist decisions transactionally, and separate operational writes in Postgres from replicated analytical reads in Snowflake. Use human approval where the business requires it; do not substitute an LLM for the agreed cascade.
+Start with business actions and acceptance examples, not a generic screen generator. Keep matching rules independent of the UI, persist decisions transactionally, and separate operational writes in Snowflake Postgres from replicated analytical reads in Snowflake. Use human approval where the business requires it; do not substitute an LLM for the agreed cascade.
 
 This is customer-owned application development, not a packaged MDM subscription. The adopting team remains responsible for engineering review, integration, access control, testing, upgrades and operations.
 
