@@ -18,6 +18,8 @@ import { getCurrentUserEmail } from '../context/UserContext';
 import StageChip from '../components/StageChip';
 import DqScoreBar from '../components/DqScoreBar';
 import { useBrand } from '../config/BrandContext';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/AccountTree';
 
 type FlatCategory = { id: number; code: string; name: string; parent_id: number | null; level: number; is_active: boolean; productCount: number };
 type CategoryNode = { id: number; code: string; name: string; level: number; productCount: number; children: CategoryNode[] };
@@ -302,18 +304,11 @@ export default function Hierarchy() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Box>
-          <Typography variant="h4" gutterBottom>Hierarchy Management</Typography>
-          <Typography variant="subtitle1">Product taxonomy & customer corporate structures</Typography>
-        </Box>
-        {tab === 0 && canEdit && (
+      <PageHeader eyebrow="Master data" title="Hierarchy Management" icon={<PageIcon />} subtitle="Product taxonomy & customer corporate structures" actions={<>{tab === 0 && canEdit && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setCatCreating(true); setSelectedCat(null); setSelectedCust(null); setSelectedGroup(null); }}>New Category</Button>
-        )}
-        {tab === 1 && canEdit && (
+        )}{tab === 1 && canEdit && (
           <Button variant="contained" startIcon={<PeopleIcon />} onClick={() => { setCustReparent(true); setSelectedCust(null); setSelectedGroup(null); setSelectedCat(null); setReparentCustId(''); setReparentTargetId(''); }}>Move Customer</Button>
-        )}
-      </Box>
+        )}</>} />
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3, '& .MuiTab-root': { textTransform: 'none' } }}>
         <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>Product Taxonomy <Chip label={`${categories.length} roots · ${categories.reduce((s, c) => s + c.children.length, 0)} sub`} size="small" sx={{ fontSize: '0.65rem' }} /></Box>} />

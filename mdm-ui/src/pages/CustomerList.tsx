@@ -29,6 +29,8 @@ import type { GridRowSelectionModel } from '@mui/x-data-grid';
 import type { Customer } from '../types/models';
 import { useUser } from '../context/UserContext';
 import { useBrand } from '../config/BrandContext';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/People';
 
 function parseCustomer(c: Customer | Record<string, unknown>): Customer {
   return { ...c, dq_score: c.dq_score != null ? parseFloat(String(c.dq_score)) : null, completeness: c.completeness != null ? parseFloat(String(c.completeness)) : null, extended_attrs: (c.extended_attrs as Record<string, unknown>) || {} } as Customer;
@@ -336,13 +338,10 @@ Return ONLY the JSON, no markdown.`;
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-        <Typography variant="h4">Customer Master</Typography>
-        {pageTab === 0 && <Box sx={{ display: 'flex', gap: 1 }}>
+      <PageHeader eyebrow="Master data" title="Customer Master" icon={<PageIcon />} subtitle="Accounts from Salesforce Axway and Salesforce SBS, mastered into one Golden Record each" actions={pageTab === 0 && <Box sx={{ display: 'flex', gap: 1 }}>
           <Button variant="outlined" startIcon={<FileDownloadIcon />} size="small" onClick={() => { exportCsv(filtered); setSnack({ msg: `Exported ${filtered.length} customers`, severity: 'info' }); }}>Export</Button>
           {canEdit && <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setDialogOpen(true); setCreateForm({ ...EMPTY_CREATE }); setCreateErrors({}); }}>New Customer</Button>}
-        </Box>}
-      </Box>
+        </Box>} />
       <Tabs value={pageTab} onChange={(_, v) => setPageTab(v)} sx={{ mb: 2 }}>
         <Tab label="Records" icon={<PeopleIcon />} iconPosition="start" sx={{ minHeight: 48, textTransform: 'none' }} />
         <Tab label="Hierarchy" icon={<AccountTreeIcon />} iconPosition="start" sx={{ minHeight: 48, textTransform: 'none' }} />

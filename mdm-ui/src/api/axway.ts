@@ -118,7 +118,7 @@ export const RULE_LABEL: Record<CascadeRule, string> = {
 };
 
 export const SYSTEM_LABEL: Record<string, string> = {
-  SFDC_AXWAY: 'Salesforce Axway', SFDC_SBS: 'Salesforce SBS', WORKDAY: 'Workday', MDM_HUB: 'MDM Hub (steward)',
+  SFDC_AXWAY: 'Salesforce Axway', SFDC_SBS: 'Salesforce SBS', WORKDAY: 'Workday', MDM_HUB: 'MDM Hub (steward)', DELPHA: 'Delpha (data quality)',
 };
 
 export function fmtDate(iso: string | null | undefined): string {

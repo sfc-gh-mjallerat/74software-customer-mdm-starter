@@ -12,6 +12,8 @@ import {
 } from '../api/axway';
 import { useUser } from '../context/UserContext';
 import { useBrand } from '../config/BrandContext';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/MoveToInbox';
 
 const STATUS_META: Record<IntakeRequest['status'], { label: string; color: string }> = {
   AUTO_LINKED: { label: 'Linked automatically (100%)', color: '#2E7D32' },
@@ -186,11 +188,8 @@ export default function Intake() {
 
   return (
     <Box>
-      <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>Account Intake</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        An account created in Salesforce (Axway or SBS) is checked against the Golden Records in cascade:
-        DUNS 100% → VAT 80% → Registration No. 80% → Account Name 20%. 100% returns the existing Golden ID; below 100% Finance decides; no match creates a new Golden Record for Salesforce and Workday.
-      </Typography>
+      <PageHeader eyebrow="Governance" title="Account Intake" icon={<PageIcon />} subtitle={<>An account created in Salesforce (Axway or SBS) is checked against the Golden Records in cascade:
+        DUNS 100% → VAT 80% → Registration No. 80% → Account Name 20%. 100% returns the existing Golden ID; below 100% Finance decides; no match creates a new Golden Record for Salesforce and Workday.</>} />
 
       <Grid container spacing={2} sx={{ mb: 2 }}>
         {regions.map(r => (

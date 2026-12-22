@@ -7,7 +7,7 @@ const SF_USER = process.env.SF_USER || '';
 const SF_PASSWORD = process.env.SF_PASSWORD || '';
 const SF_WAREHOUSE = process.env.SF_WAREHOUSE || loadConfig().snowflake.warehouse;
 const SF_DATABASE = process.env.SF_DATABASE || loadConfig().snowflake.database;
-const DEFAULT_ROLE = process.env.SF_ROLE || 'MDM_ADMIN_ROLE';
+const DEFAULT_ROLE = process.env.SF_ROLE || 'ACCOUNTADMIN';
 
 // Snowflake App Runtime / SPCS: the service gets an OAuth token file and SNOWFLAKE_HOST.
 const SPCS_TOKEN_FILE = '/snowflake/session/token';

@@ -16,6 +16,8 @@ import { workflowApi } from '../api/client';
 import { WORKFLOW_TYPES, STAGE_COLORS, getWorkflowStages } from '../types/models';
 import type { WorkflowInstance } from '../types/models';
 import { useUser } from '../context/UserContext';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/Timeline';
 
 const priorityColor: Record<string, string> = { HIGH: '#EF5350', MEDIUM: '#FFA726', LOW: '#66BB6A' };
 
@@ -173,9 +175,7 @@ export default function Workflows() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Box><Typography variant="h4" gutterBottom>Workflow Queue</Typography><Typography variant="subtitle1">{workflows.length} active workflows {loading && <CircularProgress size={14} sx={{ ml: 1 }} />}</Typography></Box>
-      </Box>
+      <PageHeader eyebrow="Operations" title="Workflow Queue" icon={<PageIcon />} subtitle={<>{workflows.length} active workflows {loading && <CircularProgress size={14} sx={{ ml: 1 }} />}</>} />
 
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)}>

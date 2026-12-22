@@ -18,7 +18,10 @@ import authRouter from './routes/auth.js';
 import goldenRouter from './routes/golden.js';
 import axwayRouter from './routes/axway.js';
 import adminRouter from './routes/admin.js';
+import delphaRouter from './routes/delpha.js';
+import locksRouter from './routes/locks.js';
 import { loadConfig } from './config.js';
+import { runStartupMigrations } from './migrate.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const demoConfig = loadConfig();
@@ -62,6 +65,8 @@ app.use('/api/analyst', analystRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/golden', goldenRouter);
 app.use('/api/axway', axwayRouter);
+app.use('/api/delpha', delphaRouter);
+app.use('/api/locks', locksRouter);
 if (process.env.ALLOW_DEMO_RESET === 'true') app.use('/api/admin', adminRouter);
 
 app.get('/api/health', (_req, res) => {
@@ -121,4 +126,5 @@ app.get('*', (_req, res) => {
 
 app.listen(PORT, HOSTNAME, () => {
   console.log(`${demoConfig.name} MDM running on http://${HOSTNAME}:${PORT}`);
+  runStartupMigrations();
 });

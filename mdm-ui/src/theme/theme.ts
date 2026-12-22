@@ -1,5 +1,67 @@
 import { createTheme, alpha } from '@mui/material/styles';
+import type { Components, Theme } from '@mui/material/styles';
+import type {} from '@mui/x-data-grid/themeAugmentation';
 import type { BrandPalette } from '../config/BrandContext';
+
+/* ── Modern component styling shared by both modes: tables, tabs, buttons, dialogs, fields ── */
+function modernComponents(p: BrandPalette, dark: boolean, cardBg: string): Components<Omit<Theme, 'components'>> {
+  const line = dark ? alpha('#FFFFFF', 0.07) : alpha(p.primary, 0.08);
+  const accent = dark ? p.secondary : p.primary;
+  return {
+    MuiButton: {
+      styleOverrides: {
+        root: { textTransform: 'none' as const, fontWeight: 600, borderRadius: 12, paddingInline: 16 },
+        containedPrimary: {
+          background: `linear-gradient(135deg, ${dark ? p.secondary : p.primary} 0%, ${dark ? p.secondaryDark : p.primaryLight} 100%)`,
+          boxShadow: `0 6px 18px ${alpha(accent, 0.35)}`,
+          '&:hover': { boxShadow: `0 8px 24px ${alpha(accent, 0.5)}` },
+        },
+        outlined: { borderColor: alpha(accent, 0.4) },
+      },
+    },
+    MuiChip: { styleOverrides: { root: { fontWeight: 600, borderRadius: 10 } } },
+    MuiTabs: {
+      styleOverrides: {
+        root: { minHeight: 44 },
+        indicator: { height: 3, borderRadius: 3, background: `linear-gradient(90deg, ${p.primary}, ${p.secondary})` },
+      },
+    },
+    MuiTab: { styleOverrides: { root: { textTransform: 'none' as const, fontWeight: 600, minHeight: 44, fontSize: '0.875rem' } } },
+    MuiDialog: {
+      styleOverrides: {
+        paper: { borderRadius: 20, backgroundImage: 'none', backgroundColor: cardBg, border: `1px solid ${line}`, boxShadow: `0 24px 80px ${alpha('#000', dark ? 0.6 : 0.18)}` },
+      },
+    },
+    MuiDialogTitle: { styleOverrides: { root: { fontWeight: 800, letterSpacing: '-0.01em' } } },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { borderRadius: 12, '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: accent } },
+      },
+    },
+    MuiTableHead: {
+      styleOverrides: {
+        root: { '& .MuiTableCell-head': { fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: dark ? alpha('#fff', 0.55) : alpha(p.primaryDark, 0.7), backgroundColor: dark ? alpha('#fff', 0.03) : alpha(p.primary, 0.03) } },
+      },
+    },
+    MuiTableCell: { styleOverrides: { root: { borderColor: line } } },
+    MuiTableRow: { styleOverrides: { root: { transition: 'background 0.15s', '&.MuiTableRow-hover:hover': { backgroundColor: alpha(accent, 0.05) } } } },
+    MuiLinearProgress: { styleOverrides: { root: { borderRadius: 6 }, bar: { borderRadius: 6 } } },
+    MuiDataGrid: {
+      styleOverrides: {
+        root: {
+          border: `1px solid ${line}`, borderRadius: 16, backgroundColor: cardBg,
+          '--DataGrid-containerBackground': dark ? alpha('#fff', 0.03) : alpha(p.primary, 0.03),
+          '--DataGrid-rowBorderColor': line,
+        },
+        columnHeaders: { borderBottom: `1px solid ${line}` },
+        columnHeaderTitle: { fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: dark ? alpha('#fff', 0.6) : alpha(p.primaryDark, 0.75) },
+        row: { transition: 'background 0.15s', '&:hover': { backgroundColor: alpha(accent, 0.05) }, '&.Mui-selected': { backgroundColor: alpha(accent, 0.1) } },
+        cell: { '&:focus, &:focus-within': { outline: 'none' } },
+        footerContainer: { borderTop: `1px solid ${line}` },
+      },
+    },
+  };
+}
 
 /* ── Shared hourglass card styling ── */
 const hourglassCard = {
@@ -69,29 +131,22 @@ export function createDarkTheme(p: BrandPalette = DEFAULT_PALETTE, bg: ThemeBgCo
     },
     shape: { borderRadius: 16 },
     components: {
+      ...modernComponents(p, true, dbg.card),
       MuiCard: {
         styleOverrides: {
           root: {
             ...hourglassCard,
             backgroundColor: dbg.card,
+            backgroundImage: `linear-gradient(180deg, ${alpha('#FFFFFF', 0.025)} 0%, transparent 100%)`,
+            borderRadius: 20,
             // Cards placed directly in a grid cell fill it, so cards in a row share width and height
             '.MuiGrid2-root > &': { height: '100%', width: '100%' },
-            border: `1px solid ${alpha('#FFFFFF', 0.06)}`,
+            border: `1px solid ${alpha('#FFFFFF', 0.07)}`,
             '&:hover': {
               ...hourglassCard['&:hover'],
               boxShadow: `0 8px 32px ${alpha(p.primary, 0.3)}`,
             },
           },
-        },
-      },
-      MuiButton: {
-        styleOverrides: {
-          root: { textTransform: 'none' as const, fontWeight: 600, borderRadius: 10 },
-        },
-      },
-      MuiChip: {
-        styleOverrides: {
-          root: { fontWeight: 500, borderRadius: 10 },
         },
       },
     },
@@ -129,11 +184,13 @@ export function createLightTheme(p: BrandPalette = DEFAULT_PALETTE) {
     },
     shape: { borderRadius: 16 },
     components: {
+      ...modernComponents(p, false, BG_LIGHT_CARD),
       MuiCard: {
         styleOverrides: {
           root: {
             ...hourglassCard,
             backgroundColor: BG_LIGHT_CARD,
+            borderRadius: 20,
             // Cards placed directly in a grid cell fill it, so cards in a row share width and height
             '.MuiGrid2-root > &': { height: '100%', width: '100%' },
             border: `1px solid ${alpha(p.primary, 0.08)}`,
@@ -143,21 +200,6 @@ export function createLightTheme(p: BrandPalette = DEFAULT_PALETTE) {
               boxShadow: `0 8px 32px ${alpha(p.primary, 0.12)}`,
             },
           },
-        },
-      },
-      MuiButton: {
-        styleOverrides: {
-          root: { textTransform: 'none' as const, fontWeight: 600, borderRadius: 10 },
-        },
-      },
-      MuiChip: {
-        styleOverrides: {
-          root: { fontWeight: 500, borderRadius: 10 },
-        },
-      },
-      MuiTableCell: {
-        styleOverrides: {
-          root: { borderColor: alpha(p.primary, 0.08) },
         },
       },
     },

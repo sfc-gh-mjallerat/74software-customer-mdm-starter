@@ -31,6 +31,8 @@ import type { GridRowSelectionModel } from '@mui/x-data-grid';
 import type { Product } from '../types/models';
 import { useUser } from '../context/UserContext';
 import { useBrand } from '../config/BrandContext';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/Inventory2';
 
 function parseProduct(p: Record<string, unknown>): Product {
   return { ...p, dq_score: p.dq_score != null ? parseFloat(String(p.dq_score)) : null, completeness: p.completeness != null ? parseFloat(String(p.completeness)) : null, list_price: p.list_price != null ? parseFloat(String(p.list_price)) : null, weight_kg: p.weight_kg != null ? parseFloat(String(p.weight_kg)) : null, translations: (p.translations as Record<string, Record<string, string>>) || {}, extended_attrs: (p.extended_attrs as Record<string, unknown>) || {} } as Product;
@@ -264,13 +266,10 @@ Do NOT invent SKU or EAN numbers. Return ONLY JSON, no markdown.`;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-        <Typography variant="h4">Product Master</Typography>
-        {pageTab === 0 && <Box sx={{ display: 'flex', gap: 1 }}>
+      <PageHeader eyebrow="Master data" title="Product Master" icon={<PageIcon />} subtitle="The Axway and SBS software portfolio, with its taxonomy and lifecycle" actions={pageTab === 0 && <Box sx={{ display: 'flex', gap: 1 }}>
           <Button variant="outlined" startIcon={<FileDownloadIcon />} size="small" onClick={() => { exportCsv(filtered); setSnack({ msg: `Exported ${filtered.length} products`, severity: 'info' }); }}>Export</Button>
           {canEdit && <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setDialogOpen(true); setCreateForm({ ...EMPTY_CREATE }); setCreateErrors({}); }}>New Product</Button>}
-        </Box>}
-      </Box>
+        </Box>} />
       <Tabs value={pageTab} onChange={(_, v) => setPageTab(v)} sx={{ mb: 2 }}>
         <Tab label="Records" icon={<InventoryIcon />} iconPosition="start" sx={{ minHeight: 48, textTransform: 'none' }} />
         <Tab label="Taxonomy" icon={<AccountTreeIcon />} iconPosition="start" sx={{ minHeight: 48, textTransform: 'none' }} />
@@ -357,7 +356,7 @@ Do NOT invent SKU or EAN numbers. Return ONLY JSON, no markdown.`;
               {editing ? (<Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
                 <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start' }}>
                   {editFields?.primary_image && <Box component="img" src={editFields.primary_image} alt="Preview" sx={{ width: 64, height: 64, borderRadius: 1.5, objectFit: 'cover', flexShrink: 0, border: `1px solid ${dividerColor}` }} onError={(e: any) => { e.target.style.display = 'none'; }} />}
-                  <TextField size="small" label="Image URL" value={editFields?.primary_image ?? ''} onChange={(e) => pf('primary_image', e.target.value)} fullWidth placeholder="https://cdn.74software.com/..." />
+                  <TextField size="small" label="Image URL" value={editFields?.primary_image ?? ''} onChange={(e) => pf('primary_image', e.target.value)} fullWidth placeholder="https://cdn.example.com/..." />
                 </Box>
                 <TextField size="small" label="SKU" value={editFields?.sku ?? ''} onChange={(e) => pf('sku', e.target.value)} fullWidth sx={aiSx('sku')} />
                 <TextField size="small" label="EAN" value={editFields?.ean ?? ''} onChange={(e) => pf('ean', e.target.value)} fullWidth sx={aiSx('ean')} />
@@ -448,7 +447,7 @@ Do NOT invent SKU or EAN numbers. Return ONLY JSON, no markdown.`;
             <Grid size={{ xs: 12, md: 6 }}><FormControl fullWidth><InputLabel>Category</InputLabel><Select value={createForm.category_id} label="Category" onChange={(e) => pcf('category_id', e.target.value)}>{categories.filter(c => !c.parentName).flatMap(root => [<ListSubheader key={`h-${root.id}`}>{root.name}</ListSubheader>, ...categories.filter(c => c.parentName === root.name).map(c => <MenuItem key={c.id} value={String(c.id)}>{c.name}</MenuItem>)])}</Select></FormControl></Grid>
             <Grid size={{ xs: 12, md: 6 }}><TextField fullWidth label="Short Desc" value={createForm.short_desc} onChange={(e) => pcf('short_desc', e.target.value)} /></Grid>
             <Grid size={{ xs: 12, md: 6 }}><TextField fullWidth label="Long Desc" value={createForm.long_desc} onChange={(e) => pcf('long_desc', e.target.value)} /></Grid>
-            <Grid size={{ xs: 12 }}><TextField fullWidth label="Image URL" value={createForm.primary_image} onChange={(e) => pcf('primary_image', e.target.value)} placeholder="https://cdn.74software.com/..." /></Grid>
+            <Grid size={{ xs: 12 }}><TextField fullWidth label="Image URL" value={createForm.primary_image} onChange={(e) => pcf('primary_image', e.target.value)} placeholder="https://cdn.example.com/..." /></Grid>
             <Grid size={{ xs: 12 }}><Typography variant="overline" sx={{ color: fgMuted, mt: 1 }}>Pricing</Typography></Grid>
             <Grid size={{ xs: 12, md: 3 }}><TextField fullWidth label="Price" value={createForm.list_price} onChange={(e) => pcf('list_price', e.target.value)} type="number" /></Grid>
             <Grid size={{ xs: 12, md: 3 }}><FormControl fullWidth><InputLabel>Currency</InputLabel><Select value={createForm.currency_code} label="Currency" onChange={(e) => pcf('currency_code', e.target.value)}>{['EUR','GBP','USD','PLN'].map(c => <MenuItem key={c} value={c}>{c}</MenuItem>)}</Select></FormControl></Grid>

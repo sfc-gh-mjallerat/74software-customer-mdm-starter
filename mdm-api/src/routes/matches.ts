@@ -1,5 +1,7 @@
-import { Router } from 'express';
-import pool from '../db.js';
+import { Router, type Request, type Response } from 'express';
+import type pg from 'pg';
+import pool, { getAppUser } from '../db.js';
+import { decide, loadLocks } from '../survivorship.js';
 import { asyncHandler } from '../asyncHandler.js';
 import { sfQuery } from '../snowflake.js';
 import { cascadePair } from '../cascade.js';
@@ -354,136 +356,202 @@ router.delete('/candidates', asyncHandler(async (_req, res) => {
   res.json({ deleted: result.rowCount });
 }));
 
+type Side = 'A' | 'B';
+
+async function loadPair(db: pg.Pool | pg.PoolClient, id: string, lock = false) {
+  const m = await db.query(`SELECT * FROM mdm.match_candidate WHERE id = $1${lock ? ' FOR UPDATE' : ''}`, [id]);
+  if (m.rows.length === 0) return null;
+  const match = m.rows[0];
+  const table = match.entity_type === 'CUSTOMER' ? 'mdm.customer' : 'mdm.product';
+  const rows = await db.query(`SELECT * FROM ${table} WHERE id = ANY($1::uuid[])${lock ? ' FOR UPDATE' : ''}`, [[match.entity_id_a, match.entity_id_b]]);
+  const a = rows.rows.find(r => r.id === match.entity_id_a);
+  const b = rows.rows.find(r => r.id === match.entity_id_b);
+  return { match, table, a, b };
+}
+
+function defaultSurvivor(a: Record<string, unknown>, b: Record<string, unknown>): Side {
+  return (parseFloat(String(a.dq_score)) || 0) >= (parseFloat(String(b.dq_score)) || 0) ? 'A' : 'B';
+}
+
+async function requireEditor(req: Request, res: Response): Promise<string | null> {
+  const user = req.headers['x-mdm-user'] as string;
+  const appUser = await getAppUser(user || '');
+  if (appUser.role === 'VIEWER') { res.status(403).json({ error: 'Read-only role' }); return null; }
+  return user;
+}
+
+// POST /api/matches/:id/preview — the field-by-field outcome of a merge, with the rule behind each value
+router.post('/:id/preview', asyncHandler(async (req, res) => {
+  const pair = await loadPair(pool, req.params.id);
+  if (!pair || !pair.a || !pair.b) { res.status(404).json({ error: 'Not found' }); return; }
+  const { survivor_id, field_overrides } = req.body as { survivor_id?: string; field_overrides?: Record<string, Side> };
+  const survivor: Side = survivor_id ? (survivor_id === pair.a.id ? 'A' : 'B') : defaultSurvivor(pair.a, pair.b);
+  const locks = await loadLocks(pool, pair.match.entity_type, [pair.a.id, pair.b.id]);
+  res.json({ survivor, default_survivor: defaultSurvivor(pair.a, pair.b), fields: decide(pair.a, pair.b, survivor, field_overrides, locks), locks });
+}));
+
+// GET /api/matches/history — merges, newest first, with whether each one can still be undone
+router.get('/history', asyncHandler(async (req, res) => {
+  const { entity_type } = req.query;
+  const params: unknown[] = [];
+  let where = '';
+  if (entity_type) { params.push(entity_type); where = 'WHERE h.entity_type = $1'; }
+  const hasSnapshots = (await pool.query(
+    `SELECT 1 FROM information_schema.columns WHERE table_schema = 'mdm' AND table_name = 'merge_history' AND column_name = 'survivor_before'`)).rows.length > 0;
+  const extra = hasSnapshots
+    ? 'h.unmerged_by, h.unmerged_at, (h.survivor_before IS NOT NULL) AS reversible'
+    : 'NULL AS unmerged_by, NULL AS unmerged_at, false AS reversible';
+  const r = await pool.query(
+    `SELECT h.id, h.entity_type, h.survivor_id, h.merged_id, h.survivorship, h.merged_by, h.merged_at, ${extra},
+            COALESCE(cs.legal_name, ps.name) AS survivor_name, COALESCE(cl.legal_name, pl.name) AS merged_name,
+            COALESCE(cs.golden_id, ps.golden_id) AS golden_id,
+            COALESCE(cs.source_system, ps.source_system) AS survivor_source, COALESCE(cl.source_system, pl.source_system) AS merged_source
+       FROM mdm.merge_history h
+       LEFT JOIN mdm.customer cs ON cs.id = h.survivor_id LEFT JOIN mdm.customer cl ON cl.id = h.merged_id
+       LEFT JOIN mdm.product  ps ON ps.id = h.survivor_id LEFT JOIN mdm.product  pl ON pl.id = h.merged_id
+       ${where} ORDER BY h.merged_at DESC LIMIT 200`, params);
+  res.json(r.rows);
+}));
+
+// POST /api/matches/history/:id/unmerge — restore both records exactly as they were before the merge
+router.post('/history/:id/unmerge', asyncHandler(async (req, res) => {
+  const user = await requireEditor(req, res);
+  if (!user) return;
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT set_config('app.current_user', $1, true)`, [user]);
+    const h = (await client.query('SELECT * FROM mdm.merge_history WHERE id = $1 FOR UPDATE', [req.params.id])).rows[0];
+    if (!h) { await client.query('ROLLBACK'); res.status(404).json({ error: 'Not found' }); return; }
+    if (h.unmerged_at) { await client.query('ROLLBACK'); res.status(409).json({ error: 'Already unmerged' }); return; }
+    if (!h.survivor_before || !h.loser_before) { await client.query('ROLLBACK'); res.status(409).json({ error: 'Merged before snapshots were recorded; cannot be undone' }); return; }
+    const later = await client.query(
+      `SELECT 1 FROM mdm.merge_history WHERE id > $1 AND unmerged_at IS NULL
+         AND (survivor_id IN ($2, $3) OR merged_id IN ($2, $3)) LIMIT 1`,
+      [h.id, h.survivor_id, h.merged_id]);
+    if (later.rows.length) { await client.query('ROLLBACK'); res.status(409).json({ error: 'A later merge involves these records; undo it first' }); return; }
+
+    const table = h.entity_type === 'CUSTOMER' ? 'mdm.customer' : 'mdm.product';
+    for (const snap of [h.survivor_before, h.loser_before] as Record<string, unknown>[]) {
+      const cols = Object.keys(snap).filter(c => !['id', 'created_at', 'created_by', 'updated_at', 'updated_by'].includes(c) && /^[a-z_][a-z0-9_]*$/.test(c));
+      const list = cols.map(c => `"${c}"`).join(', ');
+      await client.query(
+        `UPDATE ${table} t SET (${list}) = (SELECT ${list} FROM jsonb_populate_record(NULL::${table}, $2::jsonb)) WHERE t.id = $1`,
+        [snap.id, JSON.stringify(snap)]);
+      await client.query(`UPDATE ${table} SET updated_by = $2 WHERE id = $1`, [snap.id, user]);
+    }
+    await client.query('UPDATE mdm.merge_history SET unmerged_by = $2, unmerged_at = NOW() WHERE id = $1', [h.id, user]);
+    if (h.match_candidate_id) {
+      await client.query(`UPDATE mdm.match_candidate SET status = 'PENDING', reviewed_by = NULL, reviewed_at = NULL WHERE id = $1`, [h.match_candidate_id]);
+    }
+    await client.query('COMMIT');
+    res.json({ status: 'UNMERGED', survivor_id: h.survivor_id, restored_id: h.merged_id });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}));
+
 router.put('/:id', asyncHandler(async (req, res) => {
   const user = req.headers['x-mdm-user'] as string;
   const { status, survivor_id, field_overrides } = req.body as {
     status: string;
     survivor_id?: string;
-    field_overrides?: Record<string, 'A' | 'B'>;
+    field_overrides?: Record<string, Side>;
   };
-
-  const matchResult = await pool.query('SELECT * FROM mdm.match_candidate WHERE id = $1', [req.params.id]);
-  if (matchResult.rows.length === 0) { res.status(404).json({ error: 'Not found' }); return; }
-  const match = matchResult.rows[0];
 
   if (status === 'REJECTED') {
     const result = await pool.query(
       'UPDATE mdm.match_candidate SET status = $2, reviewed_by = $3, reviewed_at = NOW() WHERE id = $1 RETURNING *',
       [req.params.id, 'REJECTED', user]
     );
+    if (result.rows.length === 0) { res.status(404).json({ error: 'Not found' }); return; }
     res.json(result.rows[0]);
     return;
   }
 
-  const entityType = match.entity_type;
-  const table = entityType === 'CUSTOMER' ? 'mdm.customer' : 'mdm.product';
-  const nameCol = entityType === 'CUSTOMER' ? 'legal_name' : 'name';
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(`SELECT set_config('app.current_user', $1, true)`, [user || '']);
+    const pair = await loadPair(client, req.params.id, true);
+    if (!pair) { await client.query('ROLLBACK'); res.status(404).json({ error: 'Not found' }); return; }
+    const { match, table, a, b } = pair;
+    if (match.status !== 'PENDING') { await client.query('ROLLBACK'); res.status(409).json({ error: `Match already ${match.status}` }); return; }
+    if (!a || !b || a.is_deleted || b.is_deleted) { await client.query('ROLLBACK'); res.status(400).json({ error: 'One or both entities no longer exist' }); return; }
 
-  const [entityA, entityB] = await Promise.all([
-    pool.query(`SELECT * FROM ${table} WHERE id = $1`, [match.entity_id_a]),
-    pool.query(`SELECT * FROM ${table} WHERE id = $1`, [match.entity_id_b]),
-  ]);
+    const entityType = match.entity_type;
+    const nameCol = entityType === 'CUSTOMER' ? 'legal_name' : 'name';
+    const side: Side = survivor_id ? (survivor_id === a.id ? 'A' : 'B') : defaultSurvivor(a, b);
+    const survivor = side === 'A' ? a : b;
+    const loser = side === 'A' ? b : a;
 
-  if (entityA.rows.length === 0 || entityB.rows.length === 0) {
-    res.status(400).json({ error: 'One or both entities no longer exist' });
-    return;
-  }
+    const locks = await loadLocks(client, entityType, [a.id, b.id]);
+    const decisions = decide(a, b, side, field_overrides, locks);
 
-  const a = entityA.rows[0];
-  const b = entityB.rows[0];
-
-  // Survivor selection: user override > DQ score > entity A as fallback
-  let survivor, loser;
-  if (survivor_id) {
-    survivor = survivor_id === a.id ? a : b;
-    loser = survivor_id === a.id ? b : a;
-  } else {
-    const aScore = parseFloat(a.dq_score) || 0;
-    const bScore = parseFloat(b.dq_score) || 0;
-    survivor = aScore >= bScore ? a : b;
-    loser = aScore >= bScore ? b : a;
-  }
-
-  const skipFields = new Set(['id', 'golden_id', 'created_by', 'created_at', 'updated_by', 'updated_at', 'is_deleted', 'hierarchy_path', 'hierarchy_level', 'last_dq_check', 'dnb_enriched', 'dnb_enriched_at']);
-  const survivorship: Record<string, { source: string; value: unknown }> = {};
-  const updates: string[] = [];
-  const updateParams: unknown[] = [survivor.id];
-  let paramIdx = 2;
-
-  for (const [key, sVal] of Object.entries(survivor)) {
-    if (skipFields.has(key)) continue;
-    const lVal = loser[key];
-    // User override: if field_overrides says pick from the other entity
-    const survivorIsA = survivor.id === a.id;
-    const override = field_overrides?.[key];
-    const useLoserValue = override ? (survivorIsA ? override === 'B' : override === 'A') : false;
-
-    if (useLoserValue && lVal != null && lVal !== '') {
-      updates.push(`${key} = $${paramIdx}`);
-      updateParams.push(lVal);
-      paramIdx++;
-      survivorship[key] = { source: 'override', value: lVal };
-    } else if ((sVal === null || sVal === '' || sVal === undefined) && lVal != null && lVal !== '') {
-      updates.push(`${key} = $${paramIdx}`);
-      updateParams.push(lVal);
-      paramIdx++;
-      survivorship[key] = { source: 'fill', value: lVal };
-    } else if (sVal != null) {
-      survivorship[key] = { source: 'survivor', value: sVal };
+    const updates: string[] = [];
+    const updateParams: unknown[] = [survivor.id];
+    const survivorship: Record<string, { source: string; value: unknown; from: string | null }> = {};
+    for (const [key, d] of Object.entries(decisions)) {
+      if (d.rule === 'empty') continue;
+      survivorship[key] = { source: d.rule, value: d.value, from: d.from === side ? 'survivor' : 'merged' };
+      if (d.from !== side) { updateParams.push(d.value); updates.push(`"${key}" = $${updateParams.length}`); }
     }
+
+    const goldenId = survivor.golden_id || loser.golden_id
+      || (entityType === 'CUSTOMER'
+        ? (await client.query('SELECT mdm.fn_next_golden_id() AS g')).rows[0].g
+        : `GP-${String(Date.now()).slice(-6)}`);
+    const mergedAttrs = { ...(loser.extended_attrs || {}), ...(survivor.extended_attrs || {}) };
+    updateParams.push(goldenId); updates.push(`golden_id = $${updateParams.length}`);
+    updateParams.push(JSON.stringify(mergedAttrs)); updates.push(`extended_attrs = $${updateParams.length}`);
+    updateParams.push(user); updates.push(`updated_by = $${updateParams.length}`);
+
+    await client.query(`UPDATE ${table} SET ${updates.join(', ')} WHERE id = $1`, updateParams);
+    await client.query(`UPDATE ${table} SET is_deleted = true, golden_id = $2, updated_by = $3 WHERE id = $1`, [loser.id, goldenId, user]);
+
+    const hasSnapshots = (await client.query(
+      `SELECT 1 FROM information_schema.columns WHERE table_schema = 'mdm' AND table_name = 'merge_history' AND column_name = 'survivor_before'`)).rows.length > 0;
+    let historyId: number | null = null;
+    if (hasSnapshots) {
+      historyId = (await client.query(
+        `INSERT INTO mdm.merge_history (entity_type, survivor_id, merged_id, survivorship, merged_by, match_candidate_id, survivor_before, loser_before)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [entityType, survivor.id, loser.id, JSON.stringify(survivorship), user, match.id, JSON.stringify(survivor), JSON.stringify(loser)])).rows[0].id;
+    } else {
+      await client.query(
+        'INSERT INTO mdm.merge_history (entity_type, survivor_id, merged_id, survivorship, merged_by) VALUES ($1, $2, $3, $4, $5)',
+        [entityType, survivor.id, loser.id, JSON.stringify(survivorship), user]);
+    }
+
+    await client.query(`UPDATE mdm.match_candidate SET status = 'MERGED', reviewed_by = $2, reviewed_at = NOW() WHERE id = $1`, [match.id, user]);
+    // Other pending candidates pointing at the merged (deleted) record are now moot
+    await client.query(
+      `UPDATE mdm.match_candidate SET status = 'AUTO_REJECTED', reviewed_by = $2, reviewed_at = NOW()
+       WHERE status = 'PENDING' AND (entity_id_a = $1 OR entity_id_b = $1)`,
+      [loser.id, user]);
+    await client.query('COMMIT');
+
+    res.json({
+      status: 'MERGED',
+      survivor_id: survivor.id,
+      survivor_name: survivor[nameCol],
+      loser_id: loser.id,
+      loser_name: loser[nameCol],
+      golden_id: goldenId,
+      fields_enriched: Object.values(decisions).filter(d => d.rule !== 'empty' && d.from !== side).length,
+      locked_kept: Object.values(decisions).filter(d => d.rule === 'locked').length,
+      reversible: hasSnapshots,
+      history_id: historyId,
+    });
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
   }
-
-  const mergedAttrs = { ...(loser.extended_attrs || {}), ...(survivor.extended_attrs || {}) };
-
-  await pool.query('BEGIN');
-
-  const goldenId = survivor.golden_id || loser.golden_id
-    || (entityType === 'CUSTOMER'
-      ? (await pool.query('SELECT mdm.fn_next_golden_id() AS g')).rows[0].g
-      : `GP-${String(Date.now()).slice(-6)}`);
-  const goldenUpdate = `golden_id = $${paramIdx}`;
-  updateParams.push(goldenId); paramIdx++;
-  const attrsUpdate = `extended_attrs = $${paramIdx}`;
-  updateParams.push(JSON.stringify(mergedAttrs)); paramIdx++;
-  const updatedByUpdate = `updated_by = $${paramIdx}`;
-  updateParams.push(user); paramIdx++;
-
-  const allUpdates = [...updates, goldenUpdate, attrsUpdate, updatedByUpdate].join(', ');
-  await pool.query(`UPDATE ${table} SET ${allUpdates} WHERE id = $1`, updateParams);
-
-  await pool.query(
-    `UPDATE ${table} SET is_deleted = true, golden_id = $2, updated_by = $3 WHERE id = $1`,
-    [loser.id, goldenId, user]
-  );
-
-  await pool.query(
-    'INSERT INTO mdm.merge_history (entity_type, survivor_id, merged_id, survivorship, merged_by) VALUES ($1, $2, $3, $4, $5)',
-    [entityType, survivor.id, loser.id, JSON.stringify(survivorship), user]
-  );
-
-  await pool.query(
-    'UPDATE mdm.match_candidate SET status = $2, reviewed_by = $3, reviewed_at = NOW() WHERE id = $1',
-    [req.params.id, 'MERGED', user]
-  );
-
-  // Clean up other PENDING candidates that reference the merged (deleted) entity
-  await pool.query(
-    `UPDATE mdm.match_candidate SET status = 'AUTO_REJECTED', reviewed_by = $2, reviewed_at = NOW()
-     WHERE status = 'PENDING' AND (entity_id_a = $1 OR entity_id_b = $1)`,
-    [loser.id, user]
-  );
-
-  await pool.query('COMMIT');
-
-  res.json({
-    status: 'MERGED',
-    survivor_id: survivor.id,
-    survivor_name: survivor[nameCol],
-    loser_id: loser.id,
-    loser_name: loser[nameCol],
-    golden_id: goldenId,
-    fields_enriched: updates.length,
-  });
 }));
 
 // --- Utility functions ---

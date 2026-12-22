@@ -19,6 +19,8 @@ import SearchIcon from '@mui/icons-material/Search';
 import { dqApi } from '../api/client';
 import type { DqRuleResult, DqRule } from '../types/models';
 import { useUser } from '../context/UserContext';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/VerifiedUser';
 
 const severityColor = (s: string) => s === 'ERROR' ? '#EF5350' : '#FFA726';
 const rateColor = (r: number) => r >= 90 ? '#66BB6A' : r >= 70 ? '#FFA726' : '#EF5350';
@@ -237,21 +239,13 @@ export default function DataQuality() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Box>
-          <Typography variant="h4" gutterBottom>Data Quality</Typography>
-          <Typography variant="subtitle1">
-            {fullRules.length} rules defined ({fullRules.filter(r => r.is_active).length} active)
-          </Typography>
-        </Box>
-        {canEdit && <Box sx={{ display: 'flex', gap: 1 }}>
+      <PageHeader eyebrow="Operations" title="Data Quality" icon={<PageIcon />} subtitle={<>{fullRules.length} rules defined ({fullRules.filter(r => r.is_active).length} active)</>} actions={canEdit && <Box sx={{ display: 'flex', gap: 1 }}>
           <Button variant="outlined" startIcon={<AddIcon />} onClick={() => { setNewRule({ ...EMPTY_RULE, entity_type: currentEntityType }); setCreateOpen(true); }} size="small">New Rule</Button>
           <Button variant="contained" startIcon={isRunning ? <CircularProgress size={16} /> : <PlayArrowIcon />} onClick={() => runDq(currentEntityType)} disabled={anyRunning}>
             Run {currentEntityType === 'CUSTOMER' ? 'Customer' : 'Product'} DQ
           </Button>
           <Button variant="outlined" startIcon={anyRunning ? <CircularProgress size={16} /> : <RefreshIcon />} onClick={runAll} disabled={anyRunning} size="small">Run All</Button>
-        </Box>}
-      </Box>
+        </Box>} />
 
       <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)}>

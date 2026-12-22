@@ -28,6 +28,8 @@ export const FIELD_ROUTING: Record<string, { label: string; approver: 'FINANCE' 
   phone: { label: 'Phone', approver: 'SALES' },
   email: { label: 'Email', approver: 'SALES' },
   website: { label: 'Website', approver: 'SALES' },
+  'extended_attrs.linkedin_url': { label: 'LinkedIn Page', approver: 'SALES' },
+  'extended_attrs.ultimate_parent': { label: 'Ultimate Parent', approver: 'FINANCE' },
 };
 
 const INTAKE_FIELDS = ['legal_name', 'trade_name', 'tax_id', 'duns_number', 'siren', 'address_line1', 'city', 'postal_code',
@@ -234,25 +236,35 @@ function currentValue(row: Record<string, unknown>, field: string): string | nul
   return v == null ? null : String(v);
 }
 
+export interface ChangeInput { customer_id: string; field_name: string; new_value: string; source_system?: string; evidence?: object }
+
+// Holds a change until the right team approves it (Salesforce edits, steward edits, Delpha findings)
+export async function createChangeRequest(user: string, input: ChangeInput): Promise<{ status: number; body: unknown }> {
+  const { customer_id, field_name, new_value, source_system, evidence } = input;
+  const routing = FIELD_ROUTING[field_name];
+  if (!routing) return { status: 400, body: { error: `Field ${field_name} is not governed` } };
+  const c = await pool.query('SELECT * FROM mdm.customer WHERE id = $1 AND is_deleted = false', [customer_id]);
+  if (!c.rows.length) return { status: 404, body: { error: 'Account not found' } };
+  const cust = c.rows[0];
+  const oldValue = currentValue(cust, field_name);
+  if ((oldValue ?? '') === (new_value ?? '')) return { status: 400, body: { error: 'New value is identical to the current value' } };
+  const open = await pool.query(`SELECT id FROM mdm.change_request WHERE customer_id = $1 AND field_name = $2 AND status = 'PENDING'`, [customer_id, field_name]);
+  if (open.rows.length) return { status: 409, body: { error: `A change on ${routing.label} is already pending (#${open.rows[0].id})` } };
+  const r = await pool.query(
+    `INSERT INTO mdm.change_request (customer_id, golden_id, field_name, field_label, old_value, new_value, source_system, approver_role, requested_by, evidence)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+    [customer_id, cust.golden_id, field_name, routing.label, oldValue, new_value, source_system || cust.source_system, routing.approver, user,
+      evidence ? JSON.stringify(evidence) : null]
+  );
+  return { status: 201, body: r.rows[0] };
+}
+
 // Simulates an update initiated in Salesforce: the change is held until the right team approves it
 router.post('/change-requests', asyncHandler(async (req, res) => {
   const user = req.headers['x-mdm-user'] as string;
-  const { customer_id, field_name, new_value, source_system } = req.body as { customer_id: string; field_name: string; new_value: string; source_system?: string };
-  const routing = FIELD_ROUTING[field_name];
-  if (!routing) { res.status(400).json({ error: `Field ${field_name} is not governed` }); return; }
-  const c = await pool.query('SELECT * FROM mdm.customer WHERE id = $1 AND is_deleted = false', [customer_id]);
-  if (!c.rows.length) { res.status(404).json({ error: 'Account not found' }); return; }
-  const cust = c.rows[0];
-  const oldValue = currentValue(cust, field_name);
-  if ((oldValue ?? '') === (new_value ?? '')) { res.status(400).json({ error: 'New value is identical to the current value' }); return; }
-  const open = await pool.query(`SELECT id FROM mdm.change_request WHERE customer_id = $1 AND field_name = $2 AND status = 'PENDING'`, [customer_id, field_name]);
-  if (open.rows.length) { res.status(409).json({ error: `A change on ${routing.label} is already pending (#${open.rows[0].id})` }); return; }
-  const r = await pool.query(
-    `INSERT INTO mdm.change_request (customer_id, golden_id, field_name, field_label, old_value, new_value, source_system, approver_role, requested_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-    [customer_id, cust.golden_id, field_name, routing.label, oldValue, new_value, source_system || cust.source_system, routing.approver, user]
-  );
-  res.status(201).json(r.rows[0]);
+  const { customer_id, field_name, new_value, source_system } = req.body as ChangeInput;
+  const out = await createChangeRequest(user, { customer_id, field_name, new_value, source_system });
+  res.status(out.status).json(out.body);
 }));
 
 router.post('/change-requests/:id/decision', asyncHandler(async (req, res) => {
@@ -287,8 +299,8 @@ router.post('/change-requests/:id/decision', asyncHandler(async (req, res) => {
         await client.query(`UPDATE mdm.customer SET ${cr.field_name} = $2, updated_by = $3 WHERE id = $1`, [cr.customer_id, cr.new_value, user]);
       }
       await emit(client, cr.golden_id, cr.customer_id, 'WORKDAY', 'CHANGE_PUBLISHED', { field: cr.field_label, old_value: cr.old_value, new_value: cr.new_value }, user);
-    } else if (cr.source_system !== 'MDM_HUB') {
-      // Hub-initiated edits were never applied anywhere, so there is nothing to restore downstream
+    } else if (cr.source_system !== 'MDM_HUB' && cr.source_system !== 'DELPHA') {
+      // Hub-initiated edits and Delpha findings were never applied anywhere, so there is nothing to restore downstream
       await emit(client, cr.golden_id, cr.customer_id, cr.source_system, 'CHANGE_REJECTED', { field: cr.field_label, rejected_value: cr.new_value, restored_value: cr.old_value, comment: comment ?? null }, user);
     }
     const upd = await client.query(

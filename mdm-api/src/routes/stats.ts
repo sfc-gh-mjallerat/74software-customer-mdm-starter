@@ -106,4 +106,28 @@ router.get('/dashboard', asyncHandler(async (_req, res) => {
   });
 }));
 
+// GET /api/stats/inbox — live work counts for the navigation badges and the notification bell
+router.get('/inbox', asyncHandler(async (_req, res) => {
+  const [counts, items] = await Promise.all([
+    pool.query(`SELECT
+        (SELECT COUNT(*)::int FROM mdm.change_request WHERE status = 'PENDING')              AS approvals,
+        (SELECT COUNT(*)::int FROM mdm.intake_request WHERE status = 'PENDING_FINANCE')      AS intake,
+        (SELECT COUNT(*)::int FROM mdm.match_candidate WHERE status = 'PENDING')             AS matches,
+        (SELECT COUNT(*)::int FROM mdm.workflow_instance WHERE completed_at IS NULL)         AS workflows`),
+    pool.query(`
+      (SELECT 'approval' AS type, '/approvals' AS path, requested_at AS at,
+              field_label || ' change on ' || COALESCE(golden_id, 'record') || ' — ' || approver_role || ' approval' AS text
+         FROM mdm.change_request WHERE status = 'PENDING' ORDER BY requested_at DESC LIMIT 5)
+      UNION ALL
+      (SELECT 'intake', '/intake', created_at,
+              COALESCE(payload->>'legal_name', payload->>'name', source_id) || ' from ' || source_system || ' awaits Finance (' || matched_rule || ' match)'
+         FROM mdm.intake_request WHERE status = 'PENDING_FINANCE' ORDER BY created_at DESC LIMIT 5)
+      UNION ALL
+      (SELECT 'merge', '/match-merge', merged_at, 'Merge by ' || merged_by || ' (' || entity_type || ')'
+         FROM mdm.merge_history ORDER BY merged_at DESC LIMIT 3)
+      ORDER BY at DESC LIMIT 10`),
+  ]);
+  res.json({ counts: counts.rows[0], items: items.rows });
+}));
+
 export default router;

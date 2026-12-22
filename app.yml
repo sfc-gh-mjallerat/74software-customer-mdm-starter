@@ -38,6 +38,10 @@ external_access_integrations:
 secrets:
   - name: PG_CREDENTIALS
     secret: MDM_STARTER.APPS.REPLACE_ME_POSTGRES_SECRET
+  # Optional Delpha enrichment: uncomment, create the secret, and allow mcp.delpha.ai:443
+  # in a network rule attached to an external access integration listed above.
+  # - name: DELPHA_API_KEY
+  #   secret: MDM_STARTER.APPS.REPLACE_ME_DELPHA_SECRET
 environment_variables:
   - name: DEMO_MODE
     value: 'true'

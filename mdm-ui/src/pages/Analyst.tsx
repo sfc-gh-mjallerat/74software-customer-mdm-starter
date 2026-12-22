@@ -11,6 +11,8 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import ShieldIcon from '@mui/icons-material/Shield';
 import { useUser } from '../context/UserContext';
 import { getCurrentUserEmail } from '../context/UserContext';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/AutoAwesome';
 
 interface ContentBlock {
   type: string;
@@ -157,17 +159,9 @@ export default function Analyst() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 120px)' }}>
-      <Box sx={{ mb: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <AutoAwesomeIcon sx={{ color: '#AB47BC', fontSize: 28 }} />
-        <Box sx={{ flex: 1 }}>
-          <Typography variant="h5" sx={{ fontWeight: 600 }}>Cortex Analyst</Typography>
-          <Typography variant="caption" sx={{ color: fgMuted }}>Ask questions about your MDM data in natural language — powered by Snowflake Cortex AI</Typography>
-        </Box>
-        {effectiveRole && (
+      <PageHeader eyebrow="Intelligence" title="Cortex Analyst" icon={<PageIcon />} subtitle="Ask questions about your MDM data in natural language, powered by Snowflake Cortex AI" actions={<>{effectiveRole && (
           <Chip icon={<ShieldIcon sx={{ fontSize: 14 }} />} label={`${effectiveRole}${currentUser?.country_scope ? ' — ' + currentUser.country_scope.join(', ') : ''}`} size="small" variant="outlined" sx={{ fontSize: '0.7rem', color: effectiveRole.includes('ADMIN') ? '#66BB6A' : effectiveRole.includes('STEWARD') ? '#FFA726' : '#78909C', borderColor: effectiveRole.includes('ADMIN') ? '#66BB6A' : effectiveRole.includes('STEWARD') ? '#FFA726' : '#78909C' }} />
-        )}
-        <Chip label="Semantic View" size="small" sx={{ ml: 'auto', bgcolor: alpha('#AB47BC', 0.12), color: '#AB47BC', fontSize: '0.65rem' }} />
-      </Box>
+        )}<Chip label="Semantic View" size="small" sx={{ bgcolor: alpha('#AB47BC', 0.12), color: '#AB47BC', fontSize: '0.65rem' }} /></>} />
 
       <Card sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <Box sx={{ flex: 1, overflow: 'auto', p: 2 }}>

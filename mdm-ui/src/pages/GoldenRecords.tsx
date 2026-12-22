@@ -15,8 +15,11 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import CloseIcon from '@mui/icons-material/Close';
 import StageChip from '../components/StageChip';
 import DqScoreBar from '../components/DqScoreBar';
+import DelphaPanel from '../components/DelphaPanel';
 import { goldenApi } from '../api/client';
 import type { GoldenRecord, GoldenRecordDetail } from '../types/models';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/WorkspacePremium';
 
 export default function GoldenRecords() {
   const theme = useTheme();
@@ -53,10 +56,7 @@ export default function GoldenRecords() {
 
   return (
     <Box>
-      <Typography variant="h5" fontWeight={700} gutterBottom>Golden Records</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Unified master records with source system cross-references and merge history
-      </Typography>
+      <PageHeader eyebrow="Master data" title="Golden Records" icon={<PageIcon />} subtitle="Unified master records with source system cross-references and merge history" />
 
       <Tabs value={tab} onChange={(_, v) => { setTab(v); setSearch(''); }} sx={{ mb: 2 }}>
         <Tab label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>Customers<Chip size="small" label={custCount} color="primary" sx={{ height: 18, fontSize: '0.65rem' }} /></Box>} />
@@ -141,6 +141,8 @@ export default function GoldenRecords() {
                   <SurvivorFields entity={{ ...detail.survivor }} entityType={detail.entity_type} />
                 </CardContent>
               </Card>
+
+              {detail.entity_type === 'CUSTOMER' && <DelphaPanel goldenId={detail.golden_id} />}
 
               {/* Cross-reference table */}
               <Typography variant="subtitle1" fontWeight={700} gutterBottom>

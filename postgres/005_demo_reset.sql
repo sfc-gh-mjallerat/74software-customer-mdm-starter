@@ -5,6 +5,7 @@ TRUNCATE mdm.sync_event, mdm.change_request, mdm.intake_request,
   mdm.entity_comment, mdm.dq_result, mdm.workflow_step_log,
   mdm.workflow_instance, mdm.merge_history, mdm.match_candidate,
   mdm.audit_log, mdm.product, mdm.customer RESTART IDENTITY CASCADE;
+DO $$ BEGIN IF to_regclass('mdm.field_lock') IS NOT NULL THEN TRUNCATE mdm.field_lock; END IF; END $$;
 ALTER SEQUENCE mdm.golden_id_seq RESTART WITH 1000;
 
 INSERT INTO mdm.customer

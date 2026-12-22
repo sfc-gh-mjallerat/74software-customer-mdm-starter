@@ -11,6 +11,8 @@ import FilterListIcon from '@mui/icons-material/FilterList';
 import ClearIcon from '@mui/icons-material/Clear';
 import { auditApi } from '../api/client';
 import type { AuditEntry } from '../types/models';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/History';
 
 const langNames: Record<string, string> = { fr: 'French', de: 'German', pl: 'Polish', es: 'Spanish', it: 'Italian', nl: 'Dutch', en: 'English' };
 
@@ -96,10 +98,7 @@ export default function AuditTrail() {
 
   return (
     <Box>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h4" gutterBottom>Audit Trail</Typography>
-        <Typography variant="subtitle1">{entries.length} entries — complete change history</Typography>
-      </Box>
+      <PageHeader eyebrow="Operations" title="Audit Trail" icon={<PageIcon />} subtitle={<>{entries.length} entries — complete change history</>} />
 
       {/* Filters */}
       <Card sx={{ mb: 2, p: 2 }}>

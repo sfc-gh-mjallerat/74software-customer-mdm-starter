@@ -89,6 +89,14 @@ snow app deploy --connection YOUR_SANDBOX_CONNECTION --role YOUR_APP_ROLE
 
 This command builds and deploys billable resources. It was **not executed** when preparing this starter. The manifest is a handoff template, not a claim of successful deployment in your account. Configure optional analytics/AI independently.
 
+## 7. Optional Delpha enrichment
+
+Delpha checks run server-side through the Delpha MCP server and are cached in `mdm.delpha_check` (`postgres/008_delpha.sql`). Each result is turned into a change request routed to the field owner; no record is updated directly.
+
+1. Locally, set `DELPHA_API_KEY` in `.env` (never commit it). Without a key the panel reports that Delpha is not configured.
+2. On App Runtime, store the key in a Snowflake secret, mount it as `DELPHA_API_KEY` (see the commented block in `app.yml`), grant USAGE and READ on the secret to the application role, and allow `mcp.delpha.ai:443` in a network rule on an external access integration used by the app.
+3. Delpha calls are external: review what account data is sent before enabling it on anything other than synthetic data.
+
 ## Customisation
 
 Edit `data/neutral/config.json` or add your own configuration directory and set `DEMO_CUSTOMER`. Change branding and labels independently from business rules. If changing demo personas, update both configuration and `postgres/004_rbac.sql` consistently. Keep source-system values stable until you update the API contracts, fixtures and analytics together.

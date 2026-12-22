@@ -45,6 +45,37 @@ export const matchApi = {
   scan: (entityType?: string) => fetchJson<{ status: string; results: { type: string; stage0_fuzzy: number; stage1_composite: number }[] }>(`${API}/matches/scan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity_type: entityType }) }),
   enrich: () => fetchJson<{ status: string; results: { type: string; embedding: number; llm: number }[] }>(`${API}/matches/enrich`, { method: 'POST' }),
   aiDedup: (id: number) => fetchJson<{ status: string; candidate: MatchCandidate }>(`${API}/matches/${id}/ai-dedup`, { method: 'POST' }),
+  preview: (id: number, body: { survivor_id?: string; field_overrides?: Record<string, 'A' | 'B'> }) =>
+    fetchJson<MergePreview>(`${API}/matches/${id}/preview`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  history: (entityType?: string) => fetchJson<MergeHistoryEntry[]>(`${API}/matches/history?entity_type=${entityType ?? ''}`),
+  unmerge: (historyId: number) => fetchJson<{ status: string; survivor_id: string; restored_id: string }>(`${API}/matches/history/${historyId}/unmerge`, { method: 'POST' }),
+};
+
+export type SurvivorshipRule = 'manual' | 'locked' | 'survivor' | 'filled' | 'empty';
+export interface MergePreview {
+  survivor: 'A' | 'B';
+  default_survivor: 'A' | 'B';
+  fields: Record<string, { value: unknown; from: 'A' | 'B' | null; rule: SurvivorshipRule; lockedBy?: string }>;
+  locks: { entity_id: string; field: string; locked_by: string }[];
+}
+export interface MergeHistoryEntry {
+  id: number; entity_type: string; survivor_id: string; merged_id: string;
+  survivorship: Record<string, { source: string; value: unknown; from?: string }>;
+  merged_by: string; merged_at: string; unmerged_by: string | null; unmerged_at: string | null; reversible: boolean;
+  survivor_name: string | null; merged_name: string | null; golden_id: string | null;
+  survivor_source: string | null; merged_source: string | null;
+}
+export interface FieldLock { entity_id: string; field: string; value: string; locked_by: string; locked_at: string }
+
+export const locksApi = {
+  list: (entityType: string, ids: string[]) => fetchJson<FieldLock[]>(`${API}/locks?entity_type=${entityType}&ids=${ids.join(',')}`),
+  set: (entityType: string, entityId: string, field: string, locked: boolean) =>
+    fetchJson<{ locked: boolean }>(`${API}/locks`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entity_type: entityType, entity_id: entityId, field, locked }) }),
+};
+
+export interface InboxItem { type: 'approval' | 'intake' | 'merge'; path: string; at: string; text: string }
+export const inboxApi = {
+  get: () => fetchJson<{ counts: { approvals: number; intake: number; matches: number; workflows: number }; items: InboxItem[] }>(`${API}/stats/inbox`),
 };
 
 export const workflowApi = {

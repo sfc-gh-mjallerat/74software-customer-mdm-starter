@@ -34,7 +34,10 @@ Local PostgreSQL is an optional development alternative, not the target hosted a
 - Automatic linking on a DUNS match; Finance LINK/CREATE decisions for lower-confidence matches.
 - An independent `GR-...` identifier and source-system cross-references.
 - Field-owned change approvals: Finance for Account Name, Sales for Company Size.
-- Draft onboarding, quality scores, merge review, change history and simulated integration events.
+- Draft onboarding, quality scores, change history and simulated integration events.
+- Match & Merge with duplicate clusters, per-criterion match explanations, a survivorship preview, field locks, merge history and unmerge.
+- Optional Delpha enrichment through its MCP server (LinkedIn company page, ultimate parent). Suggestions become change requests for the field owner; nothing is written directly. Disabled when no key is configured.
+- Command Center dashboard and shared page headers across the UI.
 - React/Vite/Material UI frontend and Node/Express/TypeScript API.
 - Transactional schema for Snowflake Postgres, with reference data, quality and audit triggers.
 - Optional Snowflake mirror/analytics examples and an App Runtime v2 manifest to configure.

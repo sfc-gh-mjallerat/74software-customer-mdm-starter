@@ -20,7 +20,8 @@ const client = new pg.Client({
   ssl: remote ? { rejectUnauthorized: true } : false,
 });
 const migrations = ['001_schema.sql', '002_audit_triggers.sql', '003_seed_data.sql',
-  '004_rbac.sql', '006_axway_governance.sql', '007_dq_single_score.sql'];
+  '004_rbac.sql', '006_axway_governance.sql', '007_dq_single_score.sql',
+  '008_delpha.sql', '009_merge_lineage_locks.sql'];
 try {
   await client.connect();
   if (action === 'init') {

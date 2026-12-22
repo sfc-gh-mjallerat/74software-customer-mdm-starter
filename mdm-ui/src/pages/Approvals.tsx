@@ -12,6 +12,8 @@ import { customersApi } from '../api/client';
 import type { Customer } from '../types/models';
 import { useUser } from '../context/UserContext';
 import { useBrand } from '../config/BrandContext';
+import PageHeader from '../components/common/PageHeader';
+import PageIcon from '@mui/icons-material/FactCheck';
 
 const STATUS_COLOR: Record<ChangeRequest['status'], string> = { PENDING: '#ED6C02', APPROVED: '#2E7D32', REJECTED: '#C62828' };
 const ROLE_COLOR: Record<ChangeRequest['approver_role'], string> = { FINANCE: '#1565C0', SALES: '#00897B' };
@@ -87,11 +89,8 @@ export default function Approvals() {
 
   return (
     <Box>
-      <Typography variant="h5" sx={{ fontWeight: 700, mb: 0.5 }}>Change Approvals</Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Updates raised in Salesforce are held in the MDM until the owning team approves them: Account Name and legal identifiers by Finance, Company Size and commercial fields by Sales.
-        Approved changes are published to Workday; rejected changes are sent back to Salesforce with the original value.
-      </Typography>
+      <PageHeader eyebrow="Governance" title="Change Approvals" icon={<PageIcon />} subtitle={<>Updates raised in Salesforce are held in the MDM until the owning team approves them: Account Name and legal identifiers by Finance, Company Size and commercial fields by Sales.
+        Approved changes are published to Workday; rejected changes are sent back to Salesforce with the original value.</>} />
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab label={`Approvals${pending.length ? ` (${pending.length})` : ''}`} />
